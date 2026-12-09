@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Walle the Worm</title>
+  <meta name="description" content="Steer Walle the worm through 30 levels, eat the fruit, dodge walls, beetles and your own tail.">
+  <meta name="theme-color" content="#0e3b2c">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preload" href="/fonts/orbitron-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+  <div id="sky" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+  <div id="app" class="booting">
+    <header id="hud" class="hidden" aria-live="off">
+      <div class="hud-box hud-score">
+        <div class="hud-label">Score</div>
+        <div id="hud-score" class="hud-value">0</div>
+      </div>
+      <div class="hud-box hud-level">
+        <div id="hud-level" class="hud-label">Level 1</div>
+        <div class="progress" role="progressbar" aria-label="Fruit eaten">
+          <div id="hud-progress-bar" class="progress-bar"></div>
+          <span id="hud-progress-text" class="progress-text">0 / 8</span>
+        </div>
+      </div>
+      <div class="hud-box hud-right">
+        <div id="hud-combo" class="combo hidden">x2</div>
+        <div id="hud-lives" class="lives" aria-label="Lives"></div>
+        <button id="btn-music" class="icon-btn" type="button" title="Music on/off (M)" aria-label="Music on or off">♪</button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause">❚❚</button>
+      </div>
+    </header>
+
+    <main id="stage">
+      <div id="board-wrap">
+        <canvas id="board" aria-label="Game board"></canvas>
+        <div id="crt" aria-hidden="true"></div>
+      </div>
+      <div id="touchpad" class="hidden" aria-hidden="true">
+        <button type="button" data-dir="up" class="tp-up">▲</button>
+        <button type="button" data-dir="left" class="tp-left">◀</button>
+        <button type="button" data-dir="right" class="tp-right">▶</button>
+        <button type="button" data-dir="down" class="tp-down">▼</button>
+      </div>
+    </main>
+
+    <section id="menu" class="screen" aria-label="Main menu">
+      <div class="logo">
+        <canvas id="logo-worm" width="420" height="130" aria-hidden="true"></canvas>
+        <h1 id="logo-title" aria-label="Walle the Worm"></h1>
+      </div>
+      <div class="diff-picker" id="diff-picker" role="radiogroup" aria-label="Difficulty"></div>
+      <p class="diff-blurb" id="diff-blurb"></p>
+      <nav class="menu-buttons">
+        <button class="btn primary big" type="button" data-action="play">▶ Play</button>
+        <button class="btn" type="button" data-action="levels">Levels</button>
+        <button class="btn" type="button" data-action="scores">Top 10</button>
+        <button class="btn" type="button" data-action="settings">Settings</button>
+        <button class="btn" type="button" data-action="help">How to play</button>
+      </nav>
+      <footer class="menu-foot"><span id="menu-best"></span><span id="menu-version"></span></footer>
+    </section>
+
+    <section id="levels" class="screen panel" aria-label="Level select">
+      <h2>Choose a level</h2>
+      <p class="sub" id="levels-sub"></p>
+      <div id="level-grid" class="level-grid"></div>
+      <div class="panel-foot"><button class="btn" type="button" data-action="back">← Back</button></div>
+    </section>
+
+    <section id="scores" class="screen panel" aria-label="Top 10">
+      <h2>Top 10</h2>
+      <div class="tabs" id="score-tabs" role="tablist"></div>
+      <div class="table-wrap"><table id="score-table" class="score-table"></table></div>
+      <div class="panel-foot"><button class="btn" type="button" data-action="back">← Back</button></div>
+    </section>
+
+    <section id="settings" class="screen panel wide" aria-label="Settings">
+      <h2>Settings</h2>
+      <div class="tabs" id="settings-tabs" role="tablist">
+        <button class="tab" type="button" data-tab="controls">Controls</button>
+        <button class="tab" type="button" data-tab="look">Look</button>
+        <button class="tab" type="button" data-tab="sound">Sound</button>
+        <button class="tab" type="button" data-tab="game">Game</button>
+      </div>
+      <div id="settings-body" class="settings-body"></div>
+      <div class="panel-foot"><button class="btn" type="button" data-action="back">← Back</button></div>
+    </section>
+
+    <section id="help" class="screen panel" aria-label="How to play">
+      <h2>How to play</h2>
+      <div id="help-body" class="help-body"></div>
+      <div class="panel-foot"><button class="btn" type="button" data-action="back">← Back</button></div>
+    </section>
+
+    <div id="banner" class="banner hidden" aria-live="polite"></div>
+    <div id="card" class="card hidden" role="dialog" aria-modal="true"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <div id="fps" class="fps hidden"></div>
+  </div>
+  <noscript><p class="noscript">Walle the Worm needs JavaScript.</p></noscript>
+</body>
+</html>
