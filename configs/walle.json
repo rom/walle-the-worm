@@ -1,0 +1,50 @@
+{
+  "listen": "",
+  "port": 8443,
+  "dataDir": "/var/lib/walle",
+  "logLevel": "info",
+  "logFormat": "text",
+  "accessLog": false,
+  "trustedProxies": [],
+  "frameAncestors": [],
+
+  "tls": {
+    "certFile": "/etc/walle/tls/fullchain.pem",
+    "keyFile": "/etc/walle/tls/privkey.pem",
+    "redirectPort": 8080,
+    "publicPort": 0,
+    "acmeWebroot": "/var/lib/walle-acme",
+    "hsts": true,
+    "reloadInterval": "5m"
+  },
+
+  "hardening": {
+    "user": "walle",
+    "noNewPrivs": true,
+    "dropCapabilities": true,
+    "landlock": true,
+    "seccomp": true,
+    "strict": false
+  },
+
+  "scores": {
+    "perTable": 10,
+    "minRound": "3s",
+    "maxRound": "6h",
+    "pointsPerSecond": 1500
+  },
+
+  "rateLimit": {
+    "perMinute": 30,
+    "burst": 10
+  },
+
+  "game": {
+    "title": "Walle the Worm",
+    "defaultDifficulty": "normal",
+    "defaultTheme": "auto",
+    "unlockAll": false,
+    "music": true,
+    "sounds": true
+  }
+}

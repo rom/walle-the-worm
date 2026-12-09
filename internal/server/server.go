@@ -140,8 +140,12 @@ func (s *Server) RedirectHandler() http.Handler {
 			http.Error(w, "bad host", http.StatusBadRequest)
 			return
 		}
-		if s.cfg.Port != 443 {
-			host = net.JoinHostPort(host, fmt.Sprint(s.cfg.Port))
+		port := s.cfg.Port
+		if s.cfg.TLS.PublicPort != 0 {
+			port = s.cfg.TLS.PublicPort
+		}
+		if port != 443 {
+			host = net.JoinHostPort(host, fmt.Sprint(port))
 		} else if strings.Contains(host, ":") {
 			host = "[" + host + "]"
 		}

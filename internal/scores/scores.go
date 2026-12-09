@@ -187,7 +187,7 @@ func (s *Store) Tables() map[string][]Entry {
 	defer s.mu.Unlock()
 	out := make(map[string][]Entry, len(s.tables))
 	for d, t := range s.tables {
-		out[d] = append([]Entry(nil), t...)
+		out[d] = append([]Entry{}, t...)
 	}
 	return out
 }

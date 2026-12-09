@@ -1,0 +1,29 @@
+{
+  "id": "walle-the-worm",
+  "title": "Walle the Worm",
+  "tagline": "Eat, grow, don't bite",
+  "description": "Steer a hungry worm through 30 hand-made levels in six worlds: meadows, deserts, glaciers, the abyss, volcanoes and a neon grid. Portals, wrap-around edges, wandering beetles, per-level music and six difficulties from Super Easy to Insane.",
+  "genre": "Snake",
+  "color": "#7ee06a",
+  "cover": "walle-the-worm.jpg",
+  "players": "1",
+  "tags": ["gamepad", "6 difficulties", "30 levels"],
+  "command": "walle",
+  "args": ["-listen", "{address}", "-port", "{port}", "-data-dir", "{data}", "-trusted-proxies", "127.0.0.1/32,::1/128"],
+  "healthPath": "/healthz",
+  "nativeGamepad": true,
+  "highScores": {
+    "paths": ["/api/scores?difficulty=all"],
+    "list": "scores", "name": "name", "score": "score", "date": "date", "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    { "keys": "Arrows / WASD", "action": "Steer" },
+    { "keys": "Enter / Space", "action": "Start, confirm" },
+    { "keys": "Esc / P", "action": "Pause" },
+    { "keys": "M", "action": "Music on/off" },
+    { "keys": "R (paused)", "action": "Restart the round" }
+  ],
+  "keys": { "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "a": "Enter", "b": "Escape", "start": "Enter", "select": "Escape" },
+  "source": { "repo": "https://github.com/rom/walle-the-worm", "build": "make build", "install": ["bin/walle:walle"] }
+}

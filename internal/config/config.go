@@ -62,6 +62,9 @@ type TLS struct {
 	// to HTTPS and serves ACME http-01 challenges from ACMEWebroot.
 	RedirectPort int    `json:"redirectPort"`
 	ACMEWebroot  string `json:"acmeWebroot"`
+	// PublicPort is the HTTPS port clients connect to, when it differs
+	// from Port (port forwarding, e.g. 443 -> 8443). Redirects use it.
+	PublicPort int `json:"publicPort"`
 	// HSTS sets Strict-Transport-Security on HTTPS responses.
 	HSTS bool `json:"hsts"`
 	// ReloadInterval is how often the certificate files are checked for
@@ -359,6 +362,8 @@ var options = func() []option {
 	add(opt("tls-key", "PEM private key file", s, g))
 	s, g = integer(func(c *Config) *int { return &c.TLS.RedirectPort })
 	add(opt("redirect-port", "plain HTTP port that redirects to HTTPS and answers ACME challenges (0 = off)", s, g))
+	s, g = integer(func(c *Config) *int { return &c.TLS.PublicPort })
+	add(opt("public-port", "HTTPS port clients use, for redirects, when port forwarding maps it to port (0 = port)", s, g))
 	s, g = str(func(c *Config) *string { return &c.TLS.ACMEWebroot })
 	add(opt("acme-webroot", "directory with .well-known/acme-challenge/ (certbot --webroot)", s, g))
 	s, g = boolean(func(c *Config) *bool { return &c.TLS.HSTS })
@@ -539,6 +544,9 @@ func (c *Config) Validate() error {
 	}
 	if c.TLS.RedirectPort < 0 || c.TLS.RedirectPort > 65535 {
 		bad("redirectPort: %d out of range", c.TLS.RedirectPort)
+	}
+	if c.TLS.PublicPort < 0 || c.TLS.PublicPort > 65535 {
+		bad("publicPort: %d out of range", c.TLS.PublicPort)
 	}
 	if c.TLS.RedirectPort != 0 && c.TLS.RedirectPort == c.Port {
 		bad("redirectPort must differ from port")

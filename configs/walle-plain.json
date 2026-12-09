@@ -1,0 +1,6 @@
+{
+  "port": 8080,
+  "dataDir": "/var/lib/walle",
+  "hardening": { "user": "walle" },
+  "game": { "defaultDifficulty": "normal" }
+}

@@ -1,0 +1,102 @@
+# systemd unit for Walle the Worm.
+# Install with scripts/install.sh (see docs/INSTALL.md and docs/SECURITY.md).
+# Check the exposure score with:  systemd-analyze security walle.service
+#
+# systemd confines the service from the outside; the server then confines
+# itself again from the inside (capabilities, no_new_privs, Landlock,
+# seccomp), so each layer still holds if the other is missing.
+[Unit]
+Description=Walle the Worm (browser game server)
+Documentation=file:///usr/local/share/doc/walle/INSTALL.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/walle -config /etc/walle/walle.json -check-config
+ExecStart=/usr/local/bin/walle -config /etc/walle/walle.json
+# SIGHUP reloads the TLS certificate without dropping connections.
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=15s
+
+# --- identity -------------------------------------------------------------------
+User=walle
+Group=walle
+StateDirectory=walle
+StateDirectoryMode=0700
+ConfigurationDirectory=walle
+ConfigurationDirectoryMode=0750
+UMask=0077
+
+# --- capabilities ---------------------------------------------------------------
+# None. To listen on ports below 1024 (80/443) directly, put
+# CAP_NET_BIND_SERVICE on both lines and set PrivateUsers=no below; the
+# server drops the capability as soon as its sockets are open.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+SecureBits=noroot-locked
+
+# --- file system -----------------------------------------------------------------
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectProc=invisible
+ProcSubset=pid
+ReadWritePaths=/var/lib/walle
+ReadOnlyPaths=-/etc/walle -/var/lib/walle-acme
+InaccessiblePaths=-/root -/boot -/media -/mnt -/srv -/opt -/home
+TemporaryFileSystem=/var/cache /var/log /var/spool
+NoExecPaths=/
+ExecPaths=/usr/local/bin/walle
+PrivateMounts=yes
+
+# --- kernel ----------------------------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+KeyringMode=private
+PrivateUsers=yes
+PrivateIPC=yes
+
+# --- network -----------------------------------------------------------------------
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Only the game's own ports may be bound. Adapt when you change "port" or
+# "tls.redirectPort" in /etc/walle/walle.json.
+SocketBindDeny=any
+SocketBindAllow=tcp:8080
+SocketBindAllow=tcp:8443
+SocketBindAllow=tcp:80
+SocketBindAllow=tcp:443
+
+# --- system calls --------------------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module @clock
+# what the built-in sandbox uses to confine itself further
+SystemCallFilter=setrlimit prlimit64 capset prctl seccomp landlock_create_ruleset landlock_add_rule landlock_restrict_self
+SystemCallErrorNumber=EPERM
+
+# --- resources ---------------------------------------------------------------------------
+LimitNOFILE=8192
+LimitCORE=0
+TasksMax=128
+MemoryMax=512M
+MemoryHigh=384M
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

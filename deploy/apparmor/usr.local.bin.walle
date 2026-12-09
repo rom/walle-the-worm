@@ -1,0 +1,55 @@
+# AppArmor profile for Walle the Worm (Debian, Ubuntu, SUSE).
+# Install: cp deploy/apparmor/usr.local.bin.walle /etc/apparmor.d/
+#          apparmor_parser -r /etc/apparmor.d/usr.local.bin.walle
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile walle /usr/local/bin/walle flags=(enforce) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+
+  # listen on TCP, nothing else
+  network inet stream,
+  network inet6 stream,
+  network unix stream,
+  deny network raw,
+  deny network packet,
+  deny network netlink,
+
+  # dropping privileges when started as root
+  capability setuid,
+  capability setgid,
+  capability setpcap,
+  capability chown,
+  capability fowner,
+  capability net_bind_service,
+  deny capability sys_admin,
+  deny capability sys_ptrace,
+
+  signal (receive) peer=unconfined,
+  signal (send, receive) peer=walle,
+
+  /usr/local/bin/walle mr,
+  /etc/walle/ r,
+  /etc/walle/** r,
+  /etc/letsencrypt/live/** r,
+  /etc/letsencrypt/archive/** r,
+  /var/lib/walle/ rw,
+  /var/lib/walle/** rwk,
+  /var/lib/walle-acme/ r,
+  /var/lib/walle-acme/** r,
+
+  @{PROC}/sys/kernel/cap_last_cap r,
+  @{PROC}/sys/net/core/somaxconn r,
+  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+  @{PROC}/@{pid}/stat r,
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+
+  deny /bin/** x,
+  deny /usr/bin/** x,
+  deny /usr/sbin/** x,
+  deny @{HOME}/** rwx,
+  deny /root/** rwx,
+}

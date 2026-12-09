@@ -181,6 +181,10 @@ func TestRedirect(t *testing.T) {
 	if w.Code != 301 || w.Header().Get("Location") != "https://game.example.com:8443/play?x=1" {
 		t.Fatalf("redirect %d %s", w.Code, w.Header().Get("Location"))
 	}
+	s.cfg.TLS.PublicPort = 443 // port forwarding 443 -> 8443
+	if w := do(s.RedirectHandler(), "GET", "http://game.example.com/", "", nil); w.Header().Get("Location") != "https://game.example.com/" {
+		t.Fatalf("public port redirect %s", w.Header().Get("Location"))
+	}
 	if w := do(h, "GET", "/.well-known/acme-challenge/..%2f..%2fetc", "", nil); w.Code == 200 {
 		t.Fatalf("challenge traversal %d", w.Code)
 	}

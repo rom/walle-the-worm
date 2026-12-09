@@ -7,3 +7,4 @@
 !/go.mod
 deploy/selinux/tmp/
 node_modules/
+certs/

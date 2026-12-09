@@ -1,0 +1,51 @@
+## <summary>Walle the Worm browser game server.</summary>
+
+########################################
+## <summary>
+##	Execute walle in the walle domain.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed to transition.</summary>
+## </param>
+#
+interface(`walle_domtrans',`
+	gen_require(`
+		type walle_t, walle_exec_t;
+	')
+
+	corecmd_search_bin($1)
+	domtrans_pattern($1, walle_exec_t, walle_t)
+')
+
+########################################
+## <summary>
+##	Write ACME http-01 challenges for walle (e.g. certbot).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`walle_manage_acme',`
+	gen_require(`
+		type walle_acme_t;
+	')
+
+	manage_files_pattern($1, walle_acme_t, walle_acme_t)
+	manage_dirs_pattern($1, walle_acme_t, walle_acme_t)
+')
+
+########################################
+## <summary>
+##	Read and replace the walle TLS certificate (renewal hooks).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`walle_manage_certs',`
+	gen_require(`
+		type walle_cert_t;
+	')
+
+	manage_files_pattern($1, walle_cert_t, walle_cert_t)
+')

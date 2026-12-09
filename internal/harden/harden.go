@@ -7,7 +7,8 @@
 //   - resource limits (no core dumps, bounded file size),
 //   - Landlock: read-write access only below the data directory, read-only
 //     access to the certificate files and the ACME webroot, nothing else;
-//     TCP may only bind the configured ports and never connect out,
+//     no TCP bind or connect at all (the listeners are opened before),
+//     no signals to or abstract sockets of processes outside the sandbox,
 //   - a seccomp filter that denies system calls a web server never needs.
 //
 // Every layer is applied to all threads of the Go runtime. A layer the
