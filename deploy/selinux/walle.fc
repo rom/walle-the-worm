@@ -1,0 +1,8 @@
+/usr/local/bin/walle		--	gen_context(system_u:object_r:walle_exec_t,s0)
+/usr/bin/walle			--	gen_context(system_u:object_r:walle_exec_t,s0)
+
+/etc/walle(/.*)?			gen_context(system_u:object_r:walle_etc_t,s0)
+/etc/walle/tls(/.*)?			gen_context(system_u:object_r:walle_cert_t,s0)
+
+/var/lib/walle(/.*)?			gen_context(system_u:object_r:walle_var_lib_t,s0)
+/var/lib/walle-acme(/.*)?		gen_context(system_u:object_r:walle_acme_t,s0)

@@ -1,0 +1,7 @@
+[Unit]
+Description=Reload the Walle the Worm TLS certificate
+After=walle.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload --no-block walle.service

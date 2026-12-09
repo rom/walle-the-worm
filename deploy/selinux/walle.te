@@ -1,0 +1,79 @@
+policy_module(walle, 1.0.0)
+
+########################################
+#
+# Declarations
+#
+
+## The game server process.
+type walle_t;
+type walle_exec_t;
+init_daemon_domain(walle_t, walle_exec_t)
+
+## /etc/walle: configuration (read only).
+type walle_etc_t;
+files_config_file(walle_etc_t)
+
+## /etc/walle/tls: certificate and key (read only).
+type walle_cert_t;
+miscfiles_cert_type(walle_cert_t)
+
+## /var/lib/walle: high scores and the round secret (read/write).
+type walle_var_lib_t;
+files_type(walle_var_lib_t)
+
+## /var/lib/walle-acme: ACME http-01 challenges written by certbot.
+type walle_acme_t;
+files_type(walle_acme_t)
+
+## The game port(s), e.g. 8080 and 8443 (semanage port -a -t walle_port_t).
+type walle_port_t;
+corenet_port(walle_port_t)
+
+########################################
+#
+# Local policy
+#
+
+# Own process: limits, capabilities while dropping them, signals.
+allow walle_t self:process { signal_perms getsched setrlimit getcap setcap };
+# Only used when started as root (switch user, chown the data directory,
+# drop the bounding set); systemd starts it as "walle" and these are unused.
+allow walle_t self:capability { setuid setgid setpcap chown fowner net_bind_service };
+dontaudit walle_t self:capability { dac_override dac_read_search sys_admin };
+
+allow walle_t self:fifo_file rw_fifo_file_perms;
+allow walle_t self:unix_stream_socket create_stream_socket_perms;
+allow walle_t self:unix_dgram_socket create_socket_perms;
+allow walle_t self:tcp_socket { accept listen create_stream_socket_perms };
+
+# Listening: the walle ports and, for direct 80/443, the http ports.
+corenet_tcp_bind_generic_node(walle_t)
+allow walle_t walle_port_t:tcp_socket name_bind;
+corenet_tcp_bind_http_port(walle_t)
+# It never connects anywhere.
+dontaudit walle_t port_type:tcp_socket name_connect;
+
+# Files.
+read_files_pattern(walle_t, walle_etc_t, walle_etc_t)
+list_dirs_pattern(walle_t, walle_etc_t, walle_etc_t)
+read_files_pattern(walle_t, walle_cert_t, walle_cert_t)
+read_lnk_files_pattern(walle_t, walle_cert_t, walle_cert_t)
+list_dirs_pattern(walle_t, walle_cert_t, walle_cert_t)
+miscfiles_read_generic_certs(walle_t)
+manage_files_pattern(walle_t, walle_var_lib_t, walle_var_lib_t)
+manage_dirs_pattern(walle_t, walle_var_lib_t, walle_var_lib_t)
+files_search_var_lib(walle_t)
+read_files_pattern(walle_t, walle_acme_t, walle_acme_t)
+list_dirs_pattern(walle_t, walle_acme_t, walle_acme_t)
+
+# Run-time needs of a Go program.
+kernel_read_system_state(walle_t)
+kernel_read_kernel_sysctls(walle_t)
+kernel_read_vm_sysctls(walle_t)
+dev_read_urand(walle_t)
+dev_read_rand(walle_t)
+dev_read_sysfs(walle_t)
+miscfiles_read_localization(walle_t)
+auth_read_passwd(walle_t)
+logging_send_syslog_msg(walle_t)

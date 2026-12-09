@@ -1,0 +1,11 @@
+{
+  "name": "Walle the Worm",
+  "short_name": "Walle",
+  "description": "A worm, some fruit and thirty levels of walls, portals and beetles.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e3b2c",
+  "theme_color": "#0e3b2c",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

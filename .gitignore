@@ -1,0 +1,10 @@
+/bin/
+/data/
+/dist/
+/build/
+*.pp
+*.mod
+!/go.mod
+deploy/selinux/tmp/
+node_modules/
+certs/

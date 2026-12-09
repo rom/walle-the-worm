@@ -1,0 +1,13 @@
+# Reloads walle.service (SIGHUP) as soon as the certificate files change,
+# e.g. after a Let's Encrypt renewal. The server also checks the files
+# itself every tls.reloadInterval, so this unit is optional.
+[Unit]
+Description=Watch the Walle the Worm TLS certificate
+
+[Path]
+PathChanged=/etc/walle/tls/fullchain.pem
+PathChanged=/etc/walle/tls/privkey.pem
+Unit=walle-certs-reload.service
+
+[Install]
+WantedBy=multi-user.target
