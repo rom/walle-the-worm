@@ -10,6 +10,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="preload" href="/fonts/orbitron-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/flags.css">
   <script type="module" src="/js/main.js"></script>
 </head>
 <body>
@@ -22,7 +23,7 @@
         <div id="hud-score" class="hud-value">0</div>
       </div>
       <div class="hud-box hud-level">
-        <div id="hud-level" class="hud-label">Level 1</div>
+        <div id="hud-level" class="hud-label"></div>
         <div class="progress" role="progressbar" aria-label="Fruit eaten">
           <div id="hud-progress-bar" class="progress-bar"></div>
           <span id="hud-progress-text" class="progress-text">0 / 8</span>
@@ -52,7 +53,7 @@
     <section id="menu" class="screen" aria-label="Main menu">
       <div class="logo">
         <canvas id="logo-worm" width="420" height="130" aria-hidden="true"></canvas>
-        <h1 id="logo-title" aria-label="Walle the Worm"></h1>
+        <h1 id="logo-title" aria-label="Walle the Worm" translate="no"></h1>
       </div>
       <div class="diff-picker" id="diff-picker" role="radiogroup" aria-label="Difficulty"></div>
       <p class="diff-blurb" id="diff-blurb"></p>

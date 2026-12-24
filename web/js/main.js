@@ -12,11 +12,29 @@ import { audio } from './audio.js';
 import { music } from './music.js';
 import { api } from './api.js';
 import { sprite } from './sprites.js';
+import { N_, t as tr, pickLang, setLang, liveText, locale, onLang } from './i18n.js';
+import { mountFlags, showFlags } from './flags.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
+// text may be a function: then it follows a language change
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (typeof text === 'function') liveText(e, text);
+  else if (text != null) e.textContent = text;
+  return e;
+};
+const fmt = (n) => Math.round(n).toLocaleString(locale());
+const NAME_HINT = N_('Use 1–16 letters, digits, spaces, . - or _');
+const FRUIT_GOAL = { // one left, more left
+  apple: [N_('Eat 1 apple'), N_('Eat {n} apples')],
+  cherry: [N_('Eat 1 cherry'), N_('Eat {n} cherries')],
+  orange: [N_('Eat 1 orange'), N_('Eat {n} oranges')],
+  grape: [N_('Eat 1 grape'), N_('Eat {n} grapes')],
+  strawberry: [N_('Eat 1 strawberry'), N_('Eat {n} strawberries')],
+  lemon: [N_('Eat 1 lemon'), N_('Eat {n} lemons')],
+};
 const NAME_RE = /^[\p{L}\p{N} ._-]{1,16}$/u;
 
 const server = {
@@ -47,6 +65,7 @@ const input = new Input(onAction);
 // --- boot ---------------------------------------------------------------------------
 
 async function boot() {
+  setLang(pickLang(S.load().lang)); // before the page is filled in
   try {
     const c = await api.config();
     Object.assign(server, c, { online: true });
@@ -54,11 +73,13 @@ async function boot() {
   document.title = server.title;
   S.load(server);
   state.scoreTab = S.get().difficulty;
+  mountFlags((lang) => S.set({ lang }));
   buildLogo();
   buildDifficultyPicker();
   bindStatic();
   applySettings();
   S.onChange(applySettings);
+  onLang(refreshTexts);
   input.attachSwipe($('#stage'));
   input.attachPad($('#touchpad'));
   window.addEventListener('resize', layout);
@@ -73,9 +94,33 @@ async function boot() {
   layout();
   $('#app').classList.remove('booting');
   $('#menu-version').textContent = server.version && server.version !== 'dev' ? 'v' + server.version : '';
-  if (!server.online) toast('Playing offline: the top 10 is not available.');
+  if (!server.online) toast(tr('Playing offline: the top 10 is not available.'));
   music.playMenu();
   requestAnimationFrame(loop);
+}
+
+// refreshTexts writes the generated text of the open screen again. Cards and
+// the banner follow by themselves (liveText).
+function refreshTexts() {
+  const root = state.screen && !state.card ? $('#' + state.screen) : null;
+  const items = () => $$('button:not([disabled]), input, select', root);
+  const at = root ? items().indexOf(document.activeElement) : -1;
+  input.capture = null;
+  buildDifficultyPicker();
+  updateMenuInfo();
+  if (state.screen === 'levels') buildLevels();
+  if (state.screen === 'scores') loadScores();
+  if (state.screen === 'settings') buildSettings();
+  if (state.screen === 'help') buildHelp();
+  if (state.game) updateHud(0, true);
+  if (at >= 0) items()[at]?.focus({ preventScroll: true });
+}
+
+// The language flags show on every screen but not while the worm moves.
+function updateFlags() {
+  const on = state.mode !== 'game' || state.screen !== null || state.card === 'pause' || state.card === 'over';
+  showFlags(on);
+  document.body.classList.toggle('flags-on', on);
 }
 
 function applySettings() {
@@ -253,7 +298,7 @@ function onGameEvent(e) {
       fx.burst(cx, cy, fruitColors(e.kind), 22, 6);
       fx.ring(cx, cy, '#ffffff', 1.4);
       fx.text(cx, cy - 0.3, '+' + e.points, '#ffffff', 0.75);
-      if (e.combo > 1) fx.text(cx, cy - 1.2, 'COMBO x' + e.combo, renderer.theme.accent, 0.6, { life: 1.3 });
+      if (e.combo > 1) fx.text(cx, cy - 1.2, tr('COMBO x{n}', { n: e.combo }), renderer.theme.accent, 0.6, { life: 1.3 });
       audio.play('eat', { combo: e.combo });
       bump('#hud-score');
       break;
@@ -284,7 +329,7 @@ function onGameEvent(e) {
       break;
     case 'cut':
       fx.burst(cx, cy, [renderer.skin.a, renderer.skin.b, '#ffffff'], 18, 5);
-      fx.text(cx, cy - 0.4, e.points ? '-' + e.points : 'OUCH', '#ff8a80', 0.6);
+      fx.text(cx, cy - 0.4, e.points ? '-' + e.points : tr('OUCH'), '#ff8a80', 0.6);
       fx.shake(0.15, 0.2);
       audio.play('cut');
       break;
@@ -349,6 +394,8 @@ function buildLives() {
   }
 }
 
+const levelLine = (g) => `${tr('Level {n}', { n: g.levelNo })} · ${tr(g.level.name)}`;
+
 function updateHud(dt, force) {
   const g = state.game;
   if (!g) return;
@@ -360,7 +407,7 @@ function updateHud(dt, force) {
   }
   if (force || state.hudLevel !== g.levelNo) {
     state.hudLevel = g.levelNo;
-    $('#hud-level').textContent = `Level ${g.levelNo} · ${g.level.name}`;
+    $('#hud-level').textContent = levelLine(g);
   }
   const eaten = Math.min(g.eaten, g.target);
   if (force || state.hudEaten !== eaten) {
@@ -383,17 +430,22 @@ function bump(sel) {
   e.classList.add('bump');
 }
 
+const worldLine = (w) => `${tr('World {n}', { n: w + 1 })} · ${tr(WORLDS[w].name)}`;
+
 function showBanner(g, again = false) {
   const b = $('#banner');
+  const { lives, levelNo, level: { name } } = g;
+  const left = g.target - Math.min(g.eaten, g.target);
+  const goal = FRUIT_GOAL[g.level.fruit][left === 1 ? 0 : 1];
   b.textContent = '';
-  b.append(el('div', 'world', `World ${g.level.world + 1} · ${g.level.worldName}`));
-  b.append(el('div', 'title', again ? `${g.lives} ${g.lives === 1 ? 'life' : 'lives'} left` : `${g.levelNo}. ${g.level.name}`));
-  b.append(el('div', 'goal', `Eat ${g.target - Math.min(g.eaten, g.target)} ${g.level.fruit === 'cherry' ? 'cherries' : g.level.fruit + 's'}`));
+  b.append(el('div', 'world', () => worldLine(g.level.world)));
+  b.append(el('div', 'title', !again ? () => `${levelNo}. ${tr(name)}` : () => (lives === 1 ? tr('1 life left') : tr('{n} lives left', { n: lives }))));
+  b.append(el('div', 'goal', () => tr(goal, { n: left })));
   const f = [];
-  if (g.level.wrap) f.push('↔ edges wrap around');
-  if (g.level.portals.length) f.push('◎ portals');
-  if (g.level.movers.length) f.push('🐞 beetles');
-  if (f.length && !again) b.append(el('div', 'features', f.join('  ·  ')));
+  if (g.level.wrap) f.push(N_('↔ edges wrap around'));
+  if (g.level.portals.length) f.push(N_('◎ portals'));
+  if (g.level.movers.length) f.push(N_('🐞 beetles'));
+  if (f.length && !again) b.append(el('div', 'features', () => f.map((s) => tr(s)).join('  ·  ')));
   b.classList.remove('hidden', 'out');
 }
 
@@ -415,11 +467,12 @@ function card(build, kind) {
   void c.offsetWidth;
   c.style.animation = '';
   state.card = kind;
+  updateFlags();
   const first = c.querySelector('input, .btn.primary, .btn');
   if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
 }
 
-function hideCard() { $('#card').classList.add('hidden'); state.card = null; }
+function hideCard() { $('#card').classList.add('hidden'); state.card = null; updateFlags(); }
 
 function button(text, cls, fn) {
   const b = el('button', 'btn ' + (cls || ''), text);
@@ -430,14 +483,14 @@ function button(text, cls, fn) {
 
 function showPauseCard() {
   card((c) => {
-    c.append(el('h2', null, 'Paused'));
+    c.append(el('h2', null, () => tr('Paused')));
     const g = state.game;
-    c.append(el('p', 'lead', `Level ${g.levelNo} · ${g.level.name} · ${g.diff.name}`));
+    c.append(el('p', 'lead', () => `${levelLine(g)} · ${tr(g.diff.name)}`));
     const a = el('div', 'actions');
-    a.append(button('▶ Resume', 'primary', () => pause(false)));
-    a.append(button('↻ Restart', '', () => startGame(g.startLevel)));
-    a.append(button('⚙ Settings', '', () => { hideCard(); state.returnTo = 'pause'; showScreen('settings'); }));
-    a.append(button('⌂ Menu', '', () => quitToMenu()));
+    a.append(button(() => tr('▶ Resume'), 'primary', () => pause(false)));
+    a.append(button(() => tr('↻ Restart'), '', () => startGame(g.startLevel)));
+    a.append(button(() => tr('⚙ Settings'), '', () => { hideCard(); state.returnTo = 'pause'; showScreen('settings'); }));
+    a.append(button(() => tr('⌂ Menu'), '', () => quitToMenu()));
     c.append(a);
   }, 'pause');
 }
@@ -455,13 +508,13 @@ function stats(rows) {
 function showClearCard(e) {
   const g = state.game;
   card((c) => {
-    c.append(el('h2', null, e.last ? 'Final level clear!' : 'Level clear!'));
-    c.append(el('p', 'lead', `${g.levelNo}. ${g.level.name}`));
-    const rows = [['Time', e.time.toFixed(1) + ' s'], ['Speed bonus', '+' + fmt(e.timeBonus)]];
-    if (e.perfect) rows.push(['No lives lost', '+' + fmt(e.perfect)]);
-    rows.push(['Score', fmt(g.score)]);
+    c.append(el('h2', null, () => (e.last ? tr('Final level clear!') : tr('Level clear!'))));
+    c.append(el('p', 'lead', `${g.levelNo}. ${tr(g.level.name)}`));
+    const rows = [[tr('Time'), e.time.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s'], [tr('Speed bonus'), '+' + fmt(e.timeBonus)]];
+    if (e.perfect) rows.push([tr('No lives lost'), '+' + fmt(e.perfect)]);
+    rows.push([tr('Score'), fmt(g.score)]);
     c.append(stats(rows));
-    if (!e.last) c.append(el('p', 'lead', `Next: ${LEVELS[g.levelNo].name}`));
+    if (!e.last) c.append(el('p', 'lead', tr('Next: {level}', { level: tr(LEVELS[g.levelNo].name) })));
   }, 'clear');
   setTimeout(() => { if (state.card === 'clear') hideCard(); }, 2900);
 }
@@ -480,29 +533,29 @@ async function endRound(victory) {
   const qualifies = table && g.score > 0 && (table.length < server.perTable || g.score > table[table.length - 1].score);
   const sub = { score: g.score, level: g.levelNo, difficulty: g.diff.id, length: g.body.length, fruits: g.totalFruits, completed: victory, token: state.token };
   card((c) => {
-    c.append(el('h2', null, victory ? 'You beat all 30 levels!' : 'Game over'));
-    c.append(el('p', 'lead', `${g.diff.icon} ${g.diff.name} · reached level ${g.levelNo}`));
-    c.append(el('div', 'big-score', fmt(g.score)));
-    if (newBest && g.score > 0) c.append(el('div', 'newbest', 'PERSONAL BEST'));
-    c.append(stats([['Fruit eaten', fmt(g.totalFruits)], ['Longest worm', fmt(g.body.length)], ['Time', Math.round(g.time) + ' s']]));
+    c.append(el('h2', null, () => (victory ? tr('You beat all 30 levels!') : tr('Game over'))));
+    c.append(el('p', 'lead', () => `${g.diff.icon} ${tr(g.diff.name)} · ${tr('reached level {n}', { n: g.levelNo })}`));
+    c.append(el('div', 'big-score', () => fmt(g.score)));
+    if (newBest && g.score > 0) c.append(el('div', 'newbest', () => tr('PERSONAL BEST')));
+    c.append(stats([[() => tr('Fruit eaten'), fmt(g.totalFruits)], [() => tr('Longest worm'), fmt(g.body.length)], [() => tr('Time'), Math.round(g.time) + ' s']]));
     const area = el('div', 'submit-area');
     c.append(area);
     const actions = el('div', 'actions');
-    actions.append(button('↻ Play again', 'primary', () => startGame(g.startLevel)));
-    actions.append(button('Top 10', '', () => { hideCard(); state.mode = 'menu'; state.game = null; $('#hud').classList.add('hidden'); document.body.classList.add('menu-mode'); startDemo(); music.playMenu(); state.scoreTab = sub.difficulty; showScreen('scores'); }));
-    actions.append(button('⌂ Menu', '', quitToMenu));
+    actions.append(button(() => tr('↻ Play again'), 'primary', () => startGame(g.startLevel)));
+    actions.append(button(() => tr('Top 10'), '', () => { hideCard(); state.mode = 'menu'; state.game = null; $('#hud').classList.add('hidden'); document.body.classList.add('menu-mode'); startDemo(); music.playMenu(); state.scoreTab = sub.difficulty; showScreen('scores'); }));
+    actions.append(button(() => tr('⌂ Menu'), '', quitToMenu));
     if (qualifies) {
-      area.append(el('p', 'lead', '🏆 You made the top 10! Enter your name:'));
+      area.append(el('p', 'lead', () => tr('🏆 You made the top 10! Enter your name:')));
       const row = el('form', 'name-entry');
       const inp = el('input');
-      inp.type = 'text'; inp.maxLength = 16; inp.value = s.name; inp.placeholder = 'Your name'; inp.autocomplete = 'nickname'; inp.spellcheck = false;
-      const ok = el('button', 'btn primary', 'Save');
+      inp.type = 'text'; inp.maxLength = 16; inp.value = s.name; inp.placeholder = tr('Your name'); inp.autocomplete = 'nickname'; inp.spellcheck = false;
+      const ok = el('button', 'btn primary', () => tr('Save'));
       ok.type = 'submit';
       row.append(inp, ok);
       row.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const name = inp.value.trim().replace(/\s+/g, ' ');
-        if (!NAME_RE.test(name)) { toast('Use 1–16 letters, digits, spaces, . - or _'); inp.focus(); return; }
+        if (!NAME_RE.test(name)) { toast(tr(NAME_HINT)); inp.focus(); return; }
         ok.disabled = true;
         S.set({ name });
         await submitScore({ ...sub, name }, area);
@@ -516,7 +569,7 @@ async function endRound(victory) {
       // Not a top-10 score: still report the round (the arcade launcher
       // notices the end of a round by this request).
       if (server.online && state.token) submitScore({ ...sub, name: s.name || 'Walle' }, null);
-      else if (!server.online) area.append(el('p', 'lead', 'Offline: scores are not saved.'));
+      else if (!server.online) area.append(el('p', 'lead', () => tr('Offline: scores are not saved.')));
     }
   }, 'over');
 }
@@ -528,14 +581,14 @@ async function submitScore(sub, area) {
     area.textContent = '';
     if (r.rank) {
       state.lastSubmitted = { name: sub.name, score: sub.score, difficulty: sub.difficulty };
-      area.append(el('p', 'lead', `Saved! You are #${r.rank} on ${difficulty(sub.difficulty).name}.`));
+      area.append(el('p', 'lead', () => tr('Saved! You are #{n} on {difficulty}.', { n: r.rank, difficulty: tr(difficulty(sub.difficulty).name) })));
       const wrap = el('div', 'mini-table table-wrap');
       wrap.append(scoreTable(r.scores, sub.difficulty));
       area.append(wrap);
       renderer.fx.confetti(COLS, ROWS, 80);
-    } else area.append(el('p', 'lead', 'Saved.'));
+    } else area.append(el('p', 'lead', () => tr('Saved.')));
   } catch (err) {
-    if (area) { area.textContent = ''; area.append(el('p', 'lead', 'Could not save the score: ' + err.message)); }
+    if (area) { area.textContent = ''; area.append(el('p', 'lead', () => tr('Could not save the score: {error}', { error: tr(err.message) }))); }
   }
 }
 
@@ -549,6 +602,7 @@ function showScreen(id) {
   if (id === 'settings') buildSettings();
   if (id === 'help') buildHelp();
   if (id === 'menu') updateMenuInfo();
+  updateFlags();
   if (state.mode !== 'game') document.body.classList.add('menu-mode');
   if (id) {
     const s = $('#' + id);
@@ -600,7 +654,7 @@ function buildDifficultyPicker() {
   const p = $('#diff-picker');
   p.textContent = '';
   for (const d of DIFFICULTIES) {
-    const b = el('button', 'chip', `${d.icon} ${d.name}`);
+    const b = el('button', 'chip', `${d.icon} ${tr(d.name)}`);
     b.type = 'button';
     b.dataset.diff = d.id;
     b.setAttribute('role', 'radio');
@@ -613,19 +667,21 @@ function updateMenuInfo() {
   const s = S.get();
   const d = difficulty(s.difficulty);
   $$('#diff-picker .chip').forEach((c) => { const on = c.dataset.diff === s.difficulty; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
-  $('#diff-blurb').textContent = `${d.blurb} Score ×${d.scoreMul}.`;
+  $('#diff-blurb').textContent = `${tr(d.blurb)} ${tr('Score ×{n}.', { n: d.scoreMul.toLocaleString(locale()) })}`;
   const best = S.localBest(s.difficulty);
-  $('#menu-best').textContent = best ? `Your best on ${d.name}: ${fmt(best)}` : `Unlocked: level ${server.unlockAll ? LEVELS.length : S.unlocked(s.difficulty)} of ${LEVELS.length}`;
+  $('#menu-best').textContent = best
+    ? tr('Your best on {difficulty}: {score}', { difficulty: tr(d.name), score: fmt(best) })
+    : tr('Unlocked: level {n} of {total}', { n: server.unlockAll ? LEVELS.length : S.unlocked(s.difficulty), total: LEVELS.length });
 }
 
 function buildLevels() {
   const s = S.get();
   const max = server.unlockAll ? LEVELS.length : S.unlocked(s.difficulty);
-  $('#levels-sub').textContent = `${difficulty(s.difficulty).name}: ${max} of ${LEVELS.length} levels unlocked. Clear a level to unlock the next one.`;
+  $('#levels-sub').textContent = tr('{difficulty}: {n} of {total} levels unlocked. Clear a level to unlock the next one.', { difficulty: tr(difficulty(s.difficulty).name), n: max, total: LEVELS.length });
   const grid = $('#level-grid');
   grid.textContent = '';
   for (const l of LEVELS) {
-    if ((l.n - 1) % 5 === 0) grid.append(el('div', 'world-head', `World ${l.world + 1} · ${WORLDS[l.world].name}`));
+    if ((l.n - 1) % 5 === 0) grid.append(el('div', 'world-head', worldLine(l.world)));
     const locked = l.n > max;
     const tile = el('button', 'level-tile' + (locked ? ' locked' : ''));
     tile.type = 'button';
@@ -633,13 +689,13 @@ function buildLevels() {
     cv.width = 192; cv.height = 120;
     drawThumb(cv, l, themeFor(s.theme === 'auto' ? 'auto' : s.theme, l.worldId));
     const meta = el('div', 'meta');
-    meta.append(el('div', 'num', 'Level ' + l.n), el('div', 'name', l.name));
+    meta.append(el('div', 'num', tr('Level {n}', { n: l.n })), el('div', 'name', tr(l.name)));
     const tags = el('div', 'tags');
     if (l.wrap) tags.append(el('span', null, '↔'));
     if (l.portals.length) tags.append(el('span', null, '◎'));
     if (l.movers.length) tags.append(el('span', null, '🐞'));
     tile.append(cv, meta, tags);
-    tile.addEventListener('click', () => { if (locked) { audio.play('back'); toast('Clear level ' + (l.n - 1) + ' first.'); } else startGame(l.n); });
+    tile.addEventListener('click', () => { if (locked) { audio.play('back'); toast(tr('Clear level {n} first.', { n: l.n - 1 })); } else startGame(l.n); });
     grid.append(tile);
   }
 }
@@ -649,41 +705,43 @@ function buildLevels() {
 function scoreTable(list, diff) {
   const t = el('table', 'score-table');
   const head = el('tr');
-  ['#', 'Name', 'Level', 'Date', 'Score'].forEach((h, i) => { const th = el('th', i === 4 ? 'r' : '', h); head.append(th); });
+  ['#', N_('Name'), N_('Level'), N_('Date'), N_('Score')].forEach((h, i) => { const th = el('th', i === 4 ? 'r' : '', () => tr(h)); head.append(th); });
   t.append(head);
   if (!list || !list.length) {
-    const tr = el('tr'); const td = el('td', 'empty', 'No scores yet. Be the first!'); td.colSpan = 5; tr.append(td); t.append(tr);
+    const line = el('tr'); const td = el('td', 'empty', () => tr('No scores yet. Be the first!')); td.colSpan = 5; line.append(td); t.append(line);
     return t;
   }
   list.forEach((e, i) => {
-    const tr = el('tr', i < 3 ? 'medal-' + (i + 1) : '');
+    const line = el('tr', i < 3 ? 'medal-' + (i + 1) : '');
     const me = state.lastSubmitted && state.lastSubmitted.name === e.name && state.lastSubmitted.score === e.score && state.lastSubmitted.difficulty === diff;
-    if (me) tr.classList.add('me');
+    if (me) line.classList.add('me');
     const medal = ['🥇', '🥈', '🥉'][i] || String(i + 1);
-    tr.append(el('td', 'rank', medal), el('td', null, e.name), el('td', 'muted', (e.completed ? '🏁 ' : '') + e.level),
-      el('td', 'muted', new Date(e.date).toLocaleDateString()), el('td', 'score', fmt(e.score)));
-    t.append(tr);
+    line.append(el('td', 'rank', medal), el('td', null, e.name), el('td', 'muted', (e.completed ? '🏁 ' : '') + e.level),
+      el('td', 'muted', () => new Date(e.date).toLocaleDateString(locale())), el('td', 'score', () => fmt(e.score)));
+    t.append(line);
   });
   return t;
 }
 
+let scoreRun = 0; // only the latest call may show its table
 async function loadScores() {
+  const run = ++scoreRun;
   const tabs = $('#score-tabs');
   tabs.textContent = '';
   for (const d of DIFFICULTIES) {
-    const b = el('button', 'tab' + (d.id === state.scoreTab ? ' on' : ''), `${d.icon} ${d.name}`);
+    const b = el('button', 'tab' + (d.id === state.scoreTab ? ' on' : ''), `${d.icon} ${tr(d.name)}`);
     b.type = 'button';
     b.addEventListener('click', () => { state.scoreTab = d.id; audio.play('move'); loadScores(); });
     tabs.append(b);
   }
-  const wrap = $('#score-table');
-  const show = (node) => wrap.replaceWith(Object.assign(node, { id: 'score-table' }));
-  if (!server.online) { const t = scoreTable([], state.scoreTab); show(t); t.querySelector('.empty').textContent = 'The top 10 needs the server: you are offline.'; return; }
+  const show = (node) => { if (run === scoreRun) $('#score-table').replaceWith(Object.assign(node, { id: 'score-table' })); };
+  const problem = (text) => { const t = scoreTable([], state.scoreTab); liveText(t.querySelector('.empty'), text); show(t); };
+  if (!server.online) { problem(() => tr('The top 10 needs the server: you are offline.')); return; }
   try {
     const r = await api.scores(state.scoreTab);
     show(scoreTable(r.scores, state.scoreTab));
   } catch (err) {
-    const t = scoreTable([], state.scoreTab); show(t); t.querySelector('.empty').textContent = 'Could not load the scores: ' + err.message;
+    problem(() => tr('Could not load the scores: {error}', { error: tr(err.message) }));
   }
 }
 
@@ -730,17 +788,17 @@ function buildSettings() {
   body.textContent = '';
   const s = S.get();
   if (state.settingsTab === 'controls') {
-    const g = group('Keyboard');
+    const g = group(tr('Keyboard'));
     for (const a of S.ACTIONS) {
       const slots = el('div', 'keyslots');
       [0, 1].forEach((slot) => {
         const b = el('button', 'keyslot', S.keyLabel(s.keys[a.id][slot]));
         b.type = 'button';
-        b.title = 'Click, then press a key (Backspace clears)';
+        b.title = tr('Click, then press a key (Backspace clears)');
         b.addEventListener('click', () => {
           $$('.keyslot.listening').forEach((x) => x.classList.remove('listening'));
           b.classList.add('listening');
-          b.textContent = 'Press…';
+          b.textContent = tr('Press…');
           input.captureNext((code) => {
             if (code === 'Backspace' || code === 'Delete') S.bindKey(a.id, slot, '');
             else S.bindKey(a.id, slot, code);
@@ -750,17 +808,17 @@ function buildSettings() {
         });
         slots.append(b);
       });
-      g.append(row(a.label, null, slots));
+      g.append(row(tr(a.label), null, slots));
     }
-    const reset = button('Reset keys', 'small', () => { S.set({ keys: structuredClone(S.DEFAULT_KEYS) }); buildSettings(); });
-    g.append(row('Default layout', 'Arrows and WASD to steer, P or Esc to pause', reset));
+    const reset = button(tr('Reset keys'), 'small', () => { S.set({ keys: structuredClone(S.DEFAULT_KEYS) }); buildSettings(); });
+    g.append(row(tr('Default layout'), tr('Arrows and WASD to steer, P or Esc to pause'), reset));
     body.append(g);
-    const t = group('Touch and gamepad');
-    t.append(row('Touch controls', 'Swipe anywhere, or use the on-screen pad', select('touch', [['auto', 'Automatic'], ['dpad', 'Swipe + on-screen pad'], ['swipe', 'Swipe only'], ['off', 'Off']], updateTouchpad)));
-    t.append(row('Gamepad', 'D-pad or left stick steers, A confirms, B goes back, Start pauses, Select toggles music', el('span', 'hint', navigator.getGamepads ? 'supported' : 'not supported')));
+    const t = group(tr('Touch and gamepad'));
+    t.append(row(tr('Touch controls'), tr('Swipe anywhere, or use the on-screen pad'), select('touch', [['auto', tr('Automatic')], ['dpad', tr('Swipe + on-screen pad')], ['swipe', tr('Swipe only')], ['off', tr('Off')]], updateTouchpad)));
+    t.append(row(tr('Gamepad'), tr('D-pad or left stick steers, A confirms, B goes back, Start pauses, Select toggles music'), el('span', 'hint', navigator.getGamepads ? tr('supported') : tr('not supported'))));
     body.append(t);
   } else if (state.settingsTab === 'look') {
-    const th = group('Theme');
+    const th = group(tr('Theme'));
     const sw = el('div', 'swatches');
     for (const id of THEME_ORDER) {
       const theme = id === 'auto' ? null : THEMES[id];
@@ -769,13 +827,13 @@ function buildSettings() {
       const dots = el('div', 'dots');
       const cols = theme ? [theme.page[1], theme.board[0], theme.wall.base, theme.accent] : ['#aad66f', '#f2d391', '#e4f5fc', '#0f3a5c', '#3b2622', '#0e0b22'];
       cols.forEach((c) => { const i = el('i'); i.style.background = c; dots.append(i); });
-      b.append(dots, document.createTextNode(theme ? theme.name : 'Auto (per world)'));
+      b.append(dots, document.createTextNode(theme ? tr(theme.name) : tr('Auto (per world)')));
       b.addEventListener('click', () => { S.set({ theme: id }); audio.play('move'); buildSettings(); });
       sw.append(b);
     }
     th.append(sw);
     body.append(th);
-    const sk = group('Worm skin');
+    const sk = group(tr('Worm skin'));
     const ws = el('div', 'swatches');
     for (const [id, skin] of Object.entries(SKINS)) {
       const b = el('button', 'swatch' + (s.skin === id ? ' on' : ''));
@@ -783,7 +841,7 @@ function buildSettings() {
       const cv = el('canvas');
       cv.width = 240; cv.height = 80;
       drawLogoWorm(cv, id === 'custom' ? s.custom : skin, 0.6);
-      b.append(cv, document.createTextNode(skin.name));
+      b.append(cv, document.createTextNode(tr(skin.name)));
       b.addEventListener('click', () => { S.set({ skin: id }); audio.play('move'); buildSettings(); });
       ws.append(b);
     }
@@ -796,46 +854,46 @@ function buildSettings() {
         i.addEventListener('change', () => buildSettings());
         return i;
       };
-      sk.append(row('Head colour', null, color('a')));
-      sk.append(row('Tail colour', null, color('b')));
+      sk.append(row(tr('Head colour'), null, color('a')));
+      sk.append(row(tr('Tail colour'), null, color('b')));
       const pat = el('select');
-      for (const p of PATTERNS) { const o = el('option', null, p[0].toUpperCase() + p.slice(1)); o.value = p; pat.append(o); }
+      for (const [p, label] of Object.entries(PATTERNS)) { const o = el('option', null, tr(label)); o.value = p; pat.append(o); }
       pat.value = s.custom.pattern;
       pat.addEventListener('change', () => { S.set({ custom: { ...S.get().custom, pattern: pat.value } }); buildSettings(); });
-      sk.append(row('Pattern', null, pat));
+      sk.append(row(tr('Pattern'), null, pat));
     }
     body.append(sk);
-    const fx = group('Effects');
-    fx.append(row('Particles', 'Bursts, confetti and weather', select('particles', [['high', 'High'], ['low', 'Low'], ['off', 'Off']])));
-    fx.append(row('Screen shake', null, toggle('shake')));
-    fx.append(row('Board grid', 'Show cell lines', toggle('grid')));
-    fx.append(row('CRT scanlines', 'Retro monitor look', toggle('crt')));
-    fx.append(row('Eyes follow the fruit', null, toggle('eyes')));
-    fx.append(row('Reduce motion', 'Calmer animations', toggle('reducedMotion')));
-    fx.append(row('Show FPS', null, toggle('showFps')));
+    const fx = group(tr('Effects'));
+    fx.append(row(tr('Particles'), tr('Bursts, confetti and weather'), select('particles', [['high', tr('High')], ['low', tr('Low')], ['off', tr('Off')]])));
+    fx.append(row(tr('Screen shake'), null, toggle('shake')));
+    fx.append(row(tr('Board grid'), tr('Show cell lines'), toggle('grid')));
+    fx.append(row(tr('CRT scanlines'), tr('Retro monitor look'), toggle('crt')));
+    fx.append(row(tr('Eyes follow the fruit'), null, toggle('eyes')));
+    fx.append(row(tr('Reduce motion'), tr('Calmer animations'), toggle('reducedMotion')));
+    fx.append(row(tr('Show FPS'), null, toggle('showFps')));
     body.append(fx);
   } else if (state.settingsTab === 'sound') {
-    const g = group('Music');
-    g.append(row('Background music', 'Every level has its own tune', toggle('music')));
-    g.append(row('Music volume', null, range('musicVolume')));
+    const g = group(tr('Music'));
+    g.append(row(tr('Background music'), tr('Every level has its own tune'), toggle('music')));
+    g.append(row(tr('Music volume'), null, range('musicVolume')));
     body.append(g);
-    const f = group('Sound effects');
-    f.append(row('Sound effects', null, toggle('sounds')));
-    f.append(row('Effects volume', null, range('soundVolume')));
-    f.append(row('Click on every turn', null, toggle('turnClicks')));
-    f.append(row('Test', null, button('Play a sound', 'small', () => audio.play('bonus'))));
+    const f = group(tr('Sound effects'));
+    f.append(row(tr('Sound effects'), null, toggle('sounds')));
+    f.append(row(tr('Effects volume'), null, range('soundVolume')));
+    f.append(row(tr('Click on every turn'), null, toggle('turnClicks')));
+    f.append(row(tr('Test'), null, button(tr('Play a sound'), 'small', () => audio.play('bonus'))));
     body.append(f);
   } else {
-    const g = group('Player');
+    const g = group(tr('Player'));
     const name = el('input');
-    name.type = 'text'; name.maxLength = 16; name.value = s.name; name.placeholder = 'Your name';
-    name.addEventListener('change', () => { const v = name.value.trim(); if (!v || NAME_RE.test(v)) S.set({ name: v }); else toast('Use 1–16 letters, digits, spaces, . - or _'); });
-    g.append(row('Name for the top 10', null, name));
-    g.append(row('Difficulty', null, select('difficulty', DIFFICULTIES.map((d) => [d.id, `${d.icon} ${d.name}`]))));
+    name.type = 'text'; name.maxLength = 16; name.value = s.name; name.placeholder = tr('Your name');
+    name.addEventListener('change', () => { const v = name.value.trim(); if (!v || NAME_RE.test(v)) S.set({ name: v }); else toast(tr(NAME_HINT)); });
+    g.append(row(tr('Name for the top 10'), null, name));
+    g.append(row(tr('Difficulty'), null, select('difficulty', DIFFICULTIES.map((d) => [d.id, `${d.icon} ${tr(d.name)}`]))));
     body.append(g);
-    const r = group('Reset');
-    r.append(row('Level progress', 'Lock all levels again', button('Reset progress', 'small danger', () => { if (confirm('Lock all levels again?')) { S.resetProgress(); toast('Progress reset.'); } })));
-    r.append(row('All settings', 'Back to the defaults', button('Reset settings', 'small danger', () => { if (confirm('Reset all settings?')) { S.reset(server); buildSettings(); } })));
+    const r = group(tr('Reset'));
+    r.append(row(tr('Level progress'), tr('Lock all levels again'), button(tr('Reset progress'), 'small danger', () => { if (confirm(tr('Lock all levels again?'))) { S.resetProgress(); toast(tr('Progress reset.')); } })));
+    r.append(row(tr('All settings'), tr('Back to the defaults'), button(tr('Reset settings'), 'small danger', () => { if (confirm(tr('Reset all settings?'))) { S.reset(server); buildSettings(); } })));
     body.append(r);
   }
 }
@@ -845,20 +903,20 @@ function buildHelp() {
   const k = (a) => s.keys[a].filter(Boolean).map(S.keyLabel).join(' / ');
   const body = $('#help-body');
   body.textContent = '';
-  const g1 = group('Goal');
-  g1.append(el('p', null, 'Steer Walle to the fruit. Every fruit makes the worm longer. Eat enough fruit to clear the level; 30 levels in six worlds wait for you.'));
-  g1.append(el('p', null, 'Do not hit walls or your own tail. Beetles kill on a head-on bump and bite off your tail when they cross it.'));
+  const g1 = group(tr('Goal'));
+  g1.append(el('p', null, tr('Steer Walle to the fruit. Every fruit makes the worm longer. Eat enough fruit to clear the level; 30 levels in six worlds wait for you.')));
+  g1.append(el('p', null, tr('Do not hit walls or your own tail. Beetles kill on a head-on bump and bite off your tail when they cross it.')));
   body.append(g1);
-  const g2 = group('Controls');
-  for (const [a, label] of [['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right'], ['pause', 'Pause'], ['mute', 'Music'], ['restart', 'Restart (paused)']]) {
+  const g2 = group(tr('Controls'));
+  for (const [a, label] of [['up', N_('Up')], ['down', N_('Down')], ['left', N_('Left')], ['right', N_('Right')], ['pause', N_('Pause')], ['mute', N_('Music')], ['restart', N_('Restart (paused)')]]) {
     const p = el('p');
-    p.append(document.createTextNode(label + ': '));
+    p.append(document.createTextNode(tr(label) + ': '));
     p.append(el('kbd', null, k(a) || '—'));
     g2.append(p);
   }
-  g2.append(el('p', null, 'Touch: swipe. Gamepad: D-pad or stick.'));
+  g2.append(el('p', null, tr('Touch: swipe. Gamepad: D-pad or stick.')));
   body.append(g2);
-  const g3 = group('Things you will meet');
+  const g3 = group(tr('Things you will meet'));
   const legend = (kind, text) => {
     const d = el('div', 'legend');
     const cv = el('canvas'); cv.width = cv.height = 68;
@@ -866,13 +924,13 @@ function buildHelp() {
     d.append(cv, el('span', null, text));
     return d;
   };
-  g3.append(legend('apple', 'Fruit: points and length. Eat quickly for a combo (up to ×5).'));
-  g3.append(legend('star', 'Golden star: bonus points, but only for a few seconds.'));
-  g3.append(el('p', null, '◎ Portals take you to their twin.  ↔ Dashed edges wrap around.  🐞 Beetles patrol their paths.'));
+  g3.append(legend('apple', tr('Fruit: points and length. Eat quickly for a combo (up to ×5).')));
+  g3.append(legend('star', tr('Golden star: bonus points, but only for a few seconds.')));
+  g3.append(el('p', null, tr('◎ Portals take you to their twin.  ↔ Dashed edges wrap around.  🐞 Beetles patrol their paths.')));
   body.append(g3);
-  const g4 = group('Scoring');
-  g4.append(el('p', null, 'Fruit gives 10 + 2 × level points, times the combo and the difficulty factor. Clearing a level quickly gives a speed bonus, and clearing it without losing a life a perfect bonus.'));
-  g4.append(el('p', null, 'The best ten rounds of each difficulty enter the Top 10.'));
+  const g4 = group(tr('Scoring'));
+  g4.append(el('p', null, tr('Fruit gives 10 + 2 × level points, times the combo and the difficulty factor. Clearing a level quickly gives a speed bonus, and clearing it without losing a life a perfect bonus.')));
+  g4.append(el('p', null, tr('The best ten rounds of each difficulty enter the Top 10.')));
   body.append(g4);
 }
 
@@ -884,7 +942,7 @@ function onAction(action, info = {}) {
   audio.unlock();
   music.resume();
   const g = state.game;
-  if (action === 'mute') { S.set({ music: !S.get().music }); toast(S.get().music ? 'Music on' : 'Music off'); return; }
+  if (action === 'mute') { S.set({ music: !S.get().music }); toast(S.get().music ? tr('Music on') : tr('Music off')); return; }
 
   // in game, no screen or card open: steer
   if (state.mode === 'game' && g && !g.paused && state.screen === null && (!state.card || state.card === 'clear')) {

@@ -1,16 +1,18 @@
 // Player settings and progress, kept in localStorage.
+import { N_, t } from './i18n.js';
+
 const KEY = 'walle.settings.v1';
 const PROGRESS = 'walle.progress.v1';
 
 export const ACTIONS = [
-  { id: 'up', label: 'Up' },
-  { id: 'down', label: 'Down' },
-  { id: 'left', label: 'Left' },
-  { id: 'right', label: 'Right' },
-  { id: 'pause', label: 'Pause / resume' },
-  { id: 'confirm', label: 'Confirm / start' },
-  { id: 'mute', label: 'Music on / off' },
-  { id: 'restart', label: 'Restart round' },
+  { id: 'up', label: N_('Up') },
+  { id: 'down', label: N_('Down') },
+  { id: 'left', label: N_('Left') },
+  { id: 'right', label: N_('Right') },
+  { id: 'pause', label: N_('Pause / resume') },
+  { id: 'confirm', label: N_('Confirm / start') },
+  { id: 'mute', label: N_('Music on / off') },
+  { id: 'restart', label: N_('Restart round') },
 ];
 
 export const DEFAULT_KEYS = {
@@ -47,6 +49,7 @@ export function defaults(server = {}) {
     showFps: false,
     touch: 'auto',
     eyes: true,
+    lang: '', // en | sv | '' = as the browser
   };
 }
 
@@ -81,8 +84,12 @@ export function set(patch) {
 }
 
 export function reset(server) {
-  current = defaults(server);
-  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+  const { lang } = current; // the language has its own switch
+  current = { ...defaults(server), lang };
+  try {
+    if (lang) localStorage.setItem(KEY, JSON.stringify({ lang }));
+    else localStorage.removeItem(KEY);
+  } catch { /* ignore */ }
   for (const fn of listeners) fn(current);
 }
 
@@ -105,7 +112,7 @@ export function bindKey(action, slot, code) {
 export function keyLabel(code) {
   if (!code) return '—';
   const names = {
-    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Escape: 'Esc', Enter: 'Enter',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: t('Space'), Escape: 'Esc', Enter: 'Enter',
     ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', AltRight: 'R-Alt',
     Backspace: 'Bksp', Tab: 'Tab', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
     Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\',

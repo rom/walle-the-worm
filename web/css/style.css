@@ -349,3 +349,14 @@ input[type=color] { width: 46px; height: 32px; border: 0; background: none; padd
 }
 body.reduced *, body.reduced *::before, body.reduced *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .blob { animation: none; } }
+
+/* The language flags (flags.css) have the top right corner: the HUD ends left
+   of them, or moves below them where it needs the width. */
+.hud-level { min-width: 0; }
+body.flags-on #hud { padding-right: 96px; }
+body.flags-on .banner { display: none; } /* it would lie over the open screen */
+@media (max-width: 1180px) { .screen { top: calc(46px + env(safe-area-inset-top, 0px)); } }
+@media (max-width: 720px) {
+  body.flags-on #hud { padding: calc(46px + env(safe-area-inset-top, 0px)) 8px 2px; }
+  .card { max-height: calc(100vh - 104px); }
+}
