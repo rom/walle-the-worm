@@ -2,6 +2,7 @@
 // into an off-screen canvas; every frame then draws portals, fruit,
 // beetles, the worm (smoothly interpolated between game steps), particles
 // and ambient weather on top.
+import { t } from './i18n.js';
 import { COLS, ROWS, DIRS } from './levels.js';
 import { PHASE } from './game.js';
 import { sprite } from './sprites.js';
@@ -762,9 +763,8 @@ export class Renderer {
   drawPhase(ctx, game) {
     const c = this.cell;
     if (game.phase !== PHASE.INTRO) return;
-    const t = game.phaseTime;
-    const left = 2.2 - t;
-    let label = left > 1.4 ? 'READY' : left > 0.7 ? 'SET' : 'GO!';
+    const left = 2.2 - game.phaseTime;
+    const label = left > 1.4 ? t('READY') : left > 0.7 ? t('SET') : t('GO!');
     const k = ((2.2 - left) % 0.75) / 0.75;
     const scale = this.opts.reducedMotion ? 1 : easeOutBack(Math.min(1, k * 2.5));
     ctx.save();

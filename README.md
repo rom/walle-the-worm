@@ -26,6 +26,8 @@ hit the walls, the beetles or your own tail.
 * **Settings**: remap every key, nine colour themes, eight worm skins
   plus one in your own colours, effects, volumes. Keyboard, gamepad and touch
   (swipes or an on-screen pad).
+* **English and Swedish**: follows the browser, or pick a flag in the top
+  right corner.
 * **One static Go binary** with the client embedded. Configure it with
   flags, environment variables or a JSON file; any port, HTTP or HTTPS,
   certificate hot reload, HTTP→HTTPS redirect with ACME support.
